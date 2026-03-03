@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mark Attendance</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <!-- Navigation Header -->
+    <header class="navbar">
+      <div class="navbar-content">
+        <div class="logo">
+          <span class="logo-icon">📸</span>
+          <span class="logo-text">Attendance System</span>
+        </div>
+        <nav class="nav-menu">
+          <a href="/" class="nav-item">Dashboard</a>
+          <a href="/register_page" class="nav-item">Register</a>
+          <a href="/attendance_page" class="nav-item active">Attendance</a>
+          <a href="/report" class="nav-item">History</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <div class="form-container">
+        <h1>Mark <span class="cyan-text">Attendance</span></h1>
+
+        <div class="form-group">
+          <label>Capture Face</label>
+          <div class="camera-container">
+            <video id="video" autoplay playsinline></video>
+            <canvas
+              id="canvas"
+              width="640"
+              height="480"
+              style="display: none"
+            ></canvas>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <button id="markAttendanceBtn" class="btn btn-primary">
+            📷 Capture & Mark Attendance
+          </button>
+        </div>
+
+        <div class="status-message" id="status"></div>
+        <a href="/" class="back-link">← Back to Dashboard</a>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <p>&copy; 2026 Face Recognition Attendance System.</p>
+    </footer>
+
+    <script>
+      const video = document.getElementById("video");
+      const canvas = document.getElementById("canvas");
+      const markAttendanceBtn = document.getElementById("markAttendanceBtn");
+      const status = document.getElementById("status");
+
+      console.log("📹 Initializing camera...");
+      console.log("📊 Canvas dimensions:", canvas.width, "x", canvas.height);
+
+      navigator.mediaDevices
+        .getUserMedia({
+          video: {
+            width: { ideal: 640 },
+            height: { ideal: 480 },
+          },
+        })
+        .then((stream) => {
+          console.log("✅ Camera opened successfully");
+          video.srcObject = stream;
+          status.innerHTML =
+            '<span style="color: #51cf66;">✓ Camera ready - Click "Capture & Mark Attendance" to capture</span>';
+        })
+        .catch((err) => {
+          console.error("❌ Camera error:", err);
+          status.innerHTML =
+            '<span style="color: #ff6b6b;">❌ Unable to access camera: ' +
+            err.message +
+            "</span>";
+          markAttendanceBtn.disabled = true;
+        });
+
+      markAttendanceBtn.addEventListener("click", () => {
+        // Disable button to prevent double-submit
+        markAttendanceBtn.disabled = true;
+        const originalBtnText = markAttendanceBtn.textContent;
+        markAttendanceBtn.innerHTML = "⏳ Processing...";
+
+        // ============= DEBUG: Start Capture =============
+        console.group("📝 MARK ATTENDANCE - Capture Initiated");
+        console.log("⏰ Timestamp:", new Date().toISOString());
+
+        const context = canvas.getContext("2d");
+        context.setTransform(-1, 0, 0, 1, 640, 0);
+        context.drawImage(video, 0, 0, 640, 480);
+        const imageData = canvas.toDataURL("image/jpeg");
+
+        console.log(
+          "📷 Image Data Size:",
+          (imageData.length / 1024).toFixed(2),
+          "KB",
+        );
+
+        status.innerHTML =
+          '<span style="color: #00d9ff;">🔄 Face detection in progress...</span>';
+
+        const requestPayload = { image: imageData };
+        console.log(
+          "📤 Request Payload Size:",
+          (JSON.stringify(requestPayload).length / 1024).toFixed(2),
+          "KB",
+        );
+        console.log("🔗 Endpoint: POST /mark_attendance");
+        console.groupEnd();
+
+        // ============= DEBUG: Send Request =============
+        fetch("/mark_attendance", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(requestPayload),
+        })
+          .then((response) => {
+            console.group("📨 MARK ATTENDANCE - Response Received");
+            console.log("⏰ Timestamp:", new Date().toISOString());
+            console.log(
+              "📊 HTTP Status:",
+              response.status,
+              response.statusText,
+            );
+
+            if (!response.ok) {
+              console.error(
+                "❌ HTTP Error:",
+                response.status,
+                response.statusText,
+              );
+            }
+
+            return response
+              .json()
+              .then((data) => {
+                console.log("📦 Response Body:", data);
+                console.groupEnd();
+                return { data, httpStatus: response.status };
+              })
+              .catch((parseErr) => {
+                console.error("❌ JSON Parse Error:", parseErr);
+                console.groupEnd();
+                throw parseErr;
+              });
+          })
+          .then(({ data, httpStatus }) => {
+            console.group("✅ MARK ATTENDANCE - Processing Response");
+            console.log("⏰ Timestamp:", new Date().toISOString());
+            console.log("Status:", data.status);
+            console.log("Message:", data.message);
+
+            if (data.status === "success") {
+              console.log("✅ Attendance marked successfully!");
+              status.innerHTML =
+                '<span style="color: #51cf66;">✓ ' + data.message + "</span>";
+              // Auto-refresh dashboard after 2 seconds
+              setTimeout(() => {
+                if (typeof loadStats === "function") {
+                  loadStats();
+                }
+              }, 2000);
+            } else if (data.status === "info") {
+              console.log("ℹ️ Info:", data.message);
+              status.innerHTML =
+                '<span style="color: #ffa502;">ℹ ' + data.message + "</span>";
+            } else {
+              console.warn(
+                "⚠️ Attendance returned non-success status:",
+                data.status,
+              );
+              status.innerHTML =
+                '<span style="color: #ff6b6b;">✗ ' + data.message + "</span>";
+            }
+            console.groupEnd();
+          })
+          .catch((err) => {
+            console.group("❌ MARK ATTENDANCE - Error Occurred");
+            console.log("⏰ Timestamp:", new Date().toISOString());
+            console.error("Error Type:", err.constructor.name);
+            console.error("Error Message:", err.message);
+
+            status.innerHTML =
+              '<span style="color: #ff6b6b;">❌ Error: ' +
+              err.message +
+              "</span>";
+            console.groupEnd();
+          })
+          .finally(() => {
+            // Re-enable button
+            markAttendanceBtn.disabled = false;
+            markAttendanceBtn.textContent = originalBtnText;
+          });
+      });
+    </script>
+  </body>
+</html>

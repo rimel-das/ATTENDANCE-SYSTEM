@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Login - Attendance System</title>
+    <link rel="stylesheet" href="/style.css" />
+    <style>
+      .login-container {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(
+          135deg,
+          var(--bg-dark) 0%,
+          var(--bg-darker) 100%
+        );
+      }
+
+      .login-card {
+        background: var(--bg-card);
+        padding: 3rem;
+        border-radius: 12px;
+        box-shadow: 0 8px 32px rgba(0, 217, 255, 0.1);
+        max-width: 400px;
+        width: 90%;
+      }
+
+      .login-card h1 {
+        text-align: center;
+        margin-bottom: 2rem;
+        color: var(--cyan);
+        font-size: 1.8rem;
+      }
+
+      .login-card .form-group {
+        margin-bottom: 1.5rem;
+      }
+
+      .login-card label {
+        display: block;
+        margin-bottom: 0.5rem;
+        color: var(--text-secondary);
+        font-size: 0.9rem;
+      }
+
+      .login-card input {
+        width: 100%;
+        padding: 0.8rem;
+        border: 1px solid rgba(0, 217, 255, 0.3);
+        border-radius: 6px;
+        background: var(--bg-darker);
+        color: var(--text-primary);
+        font-size: 1rem;
+        transition: border-color 0.3s;
+        box-sizing: border-box;
+      }
+
+      .login-card input:focus {
+        outline: none;
+        border-color: var(--cyan);
+      }
+
+      .login-btn {
+        width: 100%;
+        padding: 0.8rem;
+        background: linear-gradient(
+          135deg,
+          var(--cyan) 0%,
+          var(--cyan-dark) 100%
+        );
+        color: var(--bg-dark);
+        border: none;
+        border-radius: 6px;
+        font-weight: bold;
+        cursor: pointer;
+        transition: transform 0.2s;
+        font-size: 1rem;
+      }
+
+      .login-btn:hover:not(:disabled) {
+        transform: translateY(-2px);
+      }
+
+      .login-btn:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+
+      .status-message {
+        margin-top: 1rem;
+        padding: 1rem;
+        border-radius: 6px;
+        text-align: center;
+        font-size: 0.9rem;
+      }
+
+      .logo-section {
+        text-align: center;
+        margin-bottom: 2rem;
+      }
+
+      .logo-icon {
+        font-size: 3rem;
+        display: block;
+        margin-bottom: 0.5rem;
+      }
+
+      .logo-text {
+        font-size: 1.5rem;
+        color: var(--cyan);
+        font-weight: bold;
+      }
+
+      .toggle-link {
+        display: block;
+        text-align: center;
+        margin-top: 1.5rem;
+        color: var(--cyan);
+        cursor: pointer;
+        font-size: 0.9rem;
+        text-decoration: underline;
+      }
+
+      .toggle-link:hover {
+        color: var(--cyan-dark);
+      }
+
+      .setup-note {
+        text-align: center;
+        color: var(--text-secondary);
+        font-size: 0.8rem;
+        margin-top: 0.5rem;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="login-container">
+      <div class="login-card">
+        <div class="logo-section">
+          <span class="logo-icon">📸</span>
+          <span class="logo-text">Attendance System</span>
+        </div>
+
+        <!-- Login Form -->
+        <div id="loginSection">
+          <h1>Admin Login</h1>
+          <form id="loginForm">
+            <div class="form-group">
+              <label for="username">Username</label>
+              <input type="text" id="username" placeholder="Enter username" required />
+            </div>
+            <div class="form-group">
+              <label for="password">Password</label>
+              <input type="password" id="password" placeholder="Enter password" required />
+            </div>
+            <button type="submit" class="login-btn" id="loginBtn">🔐 Login</button>
+          </form>
+          <span class="toggle-link" id="showSetup" style="display:none;" onclick="toggleSetup()">First time? Create admin account →</span>
+        </div>
+
+        <!-- Admin Setup Form (hidden by default) -->
+        <div id="setupSection" style="display:none;">
+          <h1>Create Admin</h1>
+          <form id="setupForm">
+            <div class="form-group">
+              <label for="setupUsername">Username</label>
+              <input type="text" id="setupUsername" placeholder="Choose a username" required minlength="3" />
+            </div>
+            <div class="form-group">
+              <label for="setupPassword">Password</label>
+              <input type="password" id="setupPassword" placeholder="Choose a password (min 6 chars)" required minlength="6" />
+            </div>
+            <div class="form-group">
+              <label for="adminKey">Setup Key</label>
+              <input type="password" id="adminKey" placeholder="Enter admin setup key" required />
+            </div>
+            <button type="submit" class="login-btn" id="setupBtn">🔧 Create Admin Account</button>
+          </form>
+          <p class="setup-note">Default setup key: ADMIN_SETUP_KEY</p>
+          <span class="toggle-link" onclick="toggleSetup()">← Back to Login</span>
+        </div>
+
+        <div class="status-message" id="status" style="display: none"></div>
+      </div>
+    </div>
+
+    <script>
+      const loginForm = document.getElementById("loginForm");
+      const loginBtn = document.getElementById("loginBtn");
+      const setupForm = document.getElementById("setupForm");
+      const setupBtn = document.getElementById("setupBtn");
+      const statusEl = document.getElementById("status");
+
+      // Check if admin setup is needed
+      async function checkSetup() {
+        try {
+          const res = await fetch("/check_setup");
+          const data = await res.json();
+          if (!data.admin_exists) {
+            // No admin yet — show setup link and auto-show setup form
+            document.getElementById("showSetup").style.display = "block";
+            document.getElementById("loginSection").style.display = "none";
+            document.getElementById("setupSection").style.display = "block";
+          }
+        } catch (e) {
+          console.error("Setup check failed:", e);
+        }
+      }
+
+      function toggleSetup() {
+        const loginSec = document.getElementById("loginSection");
+        const setupSec = document.getElementById("setupSection");
+        const isLoginVisible = loginSec.style.display !== "none";
+        loginSec.style.display = isLoginVisible ? "none" : "block";
+        setupSec.style.display = isLoginVisible ? "block" : "none";
+        statusEl.style.display = "none";
+      }
+
+      function showStatus(message, color) {
+        statusEl.style.display = "block";
+        statusEl.innerHTML = `<span style="color: ${color};">${message}</span>`;
+      }
+
+      // Login handler
+      loginForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const username = document.getElementById("username").value;
+        const password = document.getElementById("password").value;
+
+        if (!username || !password) {
+          showStatus("❌ Please enter username and password", "#ff6b6b");
+          return;
+        }
+
+        loginBtn.disabled = true;
+        loginBtn.textContent = "⏳ Logging in...";
+        showStatus("🔄 Authenticating...", "#00d9ff");
+
+        try {
+          const response = await fetch("/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username, password }),
+          });
+          const data = await response.json();
+
+          if (data.status === "success") {
+            showStatus("✓ Login successful! Redirecting...", "#51cf66");
+            setTimeout(() => { window.location.href = "/"; }, 1000);
+          } else {
+            showStatus("✗ " + data.message, "#ff6b6b");
+            loginBtn.disabled = false;
+            loginBtn.textContent = "🔐 Login";
+          }
+        } catch (err) {
+          showStatus("❌ Error: " + err.message, "#ff6b6b");
+          loginBtn.disabled = false;
+          loginBtn.textContent = "🔐 Login";
+        }
+      });
+
+      // Setup handler
+      setupForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const username = document.getElementById("setupUsername").value;
+        const password = document.getElementById("setupPassword").value;
+        const adminKey = document.getElementById("adminKey").value;
+
+        if (!username || !password || !adminKey) {
+          showStatus("❌ All fields are required", "#ff6b6b");
+          return;
+        }
+
+        setupBtn.disabled = true;
+        setupBtn.textContent = "⏳ Creating...";
+        showStatus("🔄 Creating admin account...", "#00d9ff");
+
+        try {
+          const response = await fetch("/register_admin", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username, password, admin_key: adminKey }),
+          });
+          const data = await response.json();
+
+          if (data.status === "success") {
+            showStatus("✓ " + data.message + " Redirecting to login...", "#51cf66");
+            setTimeout(() => {
+              document.getElementById("loginSection").style.display = "block";
+              document.getElementById("setupSection").style.display = "none";
+              document.getElementById("showSetup").style.display = "none";
+              statusEl.style.display = "none";
+              setupBtn.disabled = false;
+              setupBtn.textContent = "🔧 Create Admin Account";
+            }, 1500);
+          } else {
+            showStatus("✗ " + data.message, "#ff6b6b");
+            setupBtn.disabled = false;
+            setupBtn.textContent = "🔧 Create Admin Account";
+          }
+        } catch (err) {
+          showStatus("❌ Error: " + err.message, "#ff6b6b");
+          setupBtn.disabled = false;
+          setupBtn.textContent = "🔧 Create Admin Account";
+        }
+      });
+
+      // Check on page load
+      window.addEventListener("DOMContentLoaded", checkSetup);
+    </script>
+  </body>
+</html>

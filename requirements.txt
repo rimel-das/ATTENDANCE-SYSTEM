@@ -1,0 +1,8 @@
+flask
+flask-sqlalchemy
+flask-limiter
+opencv-python
+tensorflow>=2.16.0
+numpy
+scikit-learn
+werkzeug

@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Attendance Report</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <!-- Navigation Header -->
+    <header class="navbar">
+      <div class="navbar-content">
+        <div class="logo">
+          <span class="logo-icon">📸</span>
+          <span class="logo-text">Attendance System</span>
+        </div>
+        <nav class="nav-menu">
+          <a href="/" class="nav-item">Dashboard</a>
+          <a href="/register_page" class="nav-item">Register</a>
+          <a href="/attendance_page" class="nav-item">Attendance</a>
+          <a href="/report" class="nav-item active">History</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <div class="form-container">
+        <h1>Attendance <span class="cyan-text">Report</span></h1>
+
+        <div class="export-row">
+          <form action="/report" method="GET" class="filter-form" style="flex:1; margin-bottom:0;">
+            <div class="form-group">
+              <label for="date">Select Date:</label>
+              <input type="date" id="date" name="date" value="{{ date_str }}" />
+              <button type="submit" class="btn btn-primary">📅 Filter</button>
+            </div>
+          </form>
+          <a href="/export_csv?date={{ date_str }}" class="btn btn-secondary" style="white-space:nowrap;">📥 Export CSV</a>
+        </div>
+
+        <div class="table-wrapper">
+          <table class="attendance-table">
+            <thead>
+              <tr>
+                <th>Student Name</th>
+                <th>Roll Number</th>
+                <th>Time</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% if records %} {% for record in records %}
+              <tr>
+                <td>{{ record.student.name }}</td>
+                <td>{{ record.student.roll_number }}</td>
+                <td>{{ record.timestamp.strftime('%H:%M:%S') }}</td>
+              </tr>
+              {% endfor %} {% else %}
+              <tr>
+                <td colspan="3" style="text-align: center; color: #999">
+                  No attendance records for this date
+                </td>
+              </tr>
+              {% endif %}
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Pagination Controls -->
+        {% if total_pages > 1 %}
+        <div
+          style="
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 1rem;
+            margin-top: 2rem;
+            flex-wrap: wrap;
+          "
+        >
+          <span style="color: var(--text-secondary)">
+            Page {{ current_page }} of {{ total_pages }} ({{ total_count }}
+            records)
+          </span>
+
+          {% if current_page > 1 %}
+          <a
+            href="/report?date={{ date_str }}&page=1"
+            class="btn btn-primary"
+            style="font-size: 0.9rem; padding: 0.5rem 1rem"
+          >
+            ⏮ First
+          </a>
+          <a
+            href="/report?date={{ date_str }}&page={{ current_page - 1 }}"
+            class="btn btn-primary"
+            style="font-size: 0.9rem; padding: 0.5rem 1rem"
+          >
+            ◀ Previous
+          </a>
+          {% endif %} {% if current_page < total_pages %}
+          <a
+            href="/report?date={{ date_str }}&page={{ current_page + 1 }}"
+            class="btn btn-primary"
+            style="font-size: 0.9rem; padding: 0.5rem 1rem"
+          >
+            Next ▶
+          </a>
+          <a
+            href="/report?date={{ date_str }}&page={{ total_pages }}"
+            class="btn btn-primary"
+            style="font-size: 0.9rem; padding: 0.5rem 1rem"
+          >
+            Last ⏭
+          </a>
+          {% endif %}
+        </div>
+        {% endif %}
+
+        <a href="/" class="back-link">← Back to Dashboard</a>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <p>&copy; 2026 Face Recognition Attendance System.</p>
+    </footer>
+  </body>
+</html>

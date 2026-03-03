@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Register Student</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <!-- Navigation Header -->
+    <header class="navbar">
+      <div class="navbar-content">
+        <div class="logo">
+          <span class="logo-icon">📸</span>
+          <span class="logo-text">Attendance System</span>
+        </div>
+        <nav class="nav-menu">
+          <a href="/" class="nav-item">Dashboard</a>
+          <a href="/register_page" class="nav-item active">Register</a>
+          <a href="/attendance_page" class="nav-item">Attendance</a>
+          <a href="/report" class="nav-item">History</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <div class="form-container">
+        <h1>Register <span class="cyan-text">Student</span></h1>
+        <form id="registerForm" class="form">
+          <div class="form-group">
+            <label for="name">Student Name</label>
+            <input
+              type="text"
+              id="name"
+              placeholder="Enter full name"
+              required
+            />
+          </div>
+          <div class="form-group">
+            <label for="roll_number">Roll Number</label>
+            <input
+              type="text"
+              id="roll_number"
+              placeholder="Enter roll number"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label>Capture Face</label>
+            <div class="camera-container">
+              <video id="video" autoplay playsinline></video>
+              <canvas
+                id="canvas"
+                width="640"
+                height="480"
+                style="display: none"
+              ></canvas>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <button type="button" id="captureBtn" class="btn btn-primary">
+              📷 Capture & Register
+            </button>
+          </div>
+
+          <div class="status-message" id="status"></div>
+        </form>
+        <a href="/" class="back-link">← Back to Dashboard</a>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <p>&copy; 2026 Face Recognition Attendance System.</p>
+    </footer>
+
+    <script>
+      const video = document.getElementById("video");
+      const canvas = document.getElementById("canvas");
+      const captureBtn = document.getElementById("captureBtn");
+      const status = document.getElementById("status");
+
+      console.log("📹 Initializing camera...");
+      console.log("📊 Canvas dimensions:", canvas.width, "x", canvas.height);
+
+      navigator.mediaDevices
+        .getUserMedia({
+          video: {
+            width: { ideal: 640 },
+            height: { ideal: 480 },
+          },
+        })
+        .then((stream) => {
+          console.log("✅ Camera opened successfully");
+          video.srcObject = stream;
+          status.innerHTML =
+            '<span style="color: #51cf66;">✓ Camera ready - Click "Capture & Register" to capture your face</span>';
+        })
+        .catch((err) => {
+          console.error("❌ Camera error:", err);
+          status.innerHTML =
+            '<span style="color: #ff6b6b;">❌ Unable to access camera: ' +
+            err.message +
+            "</span>";
+          captureBtn.disabled = true;
+        });
+
+      captureBtn.addEventListener("click", () => {
+        // Disable button to prevent double-submit
+        captureBtn.disabled = true;
+        const originalBtnText = captureBtn.textContent;
+        captureBtn.innerHTML = "⏳ Processing...";
+
+        // ============= DEBUG: Start Capture =============
+        console.group("📝 REGISTER STUDENT - Capture Initiated");
+        console.log("⏰ Timestamp:", new Date().toISOString());
+
+        const context = canvas.getContext("2d");
+        context.setTransform(-1, 0, 0, 1, 640, 0);
+        context.drawImage(video, 0, 0, 640, 480);
+        const imageData = canvas.toDataURL("image/jpeg");
+
+        console.log(
+          "📷 Image Data Size:",
+          (imageData.length / 1024).toFixed(2),
+          "KB",
+        );
+
+        const name = document.getElementById("name").value;
+        const roll_number = document.getElementById("roll_number").value;
+
+        console.log("👤 Student Name:", name);
+        console.log("🔢 Roll Number:", roll_number);
+
+        if (!name || !roll_number) {
+          status.innerHTML =
+            '<span style="color: #ffa502;">⚠️ Please enter name and roll number</span>';
+          console.warn("⚠️ Validation failed: Missing name or roll number");
+          captureBtn.disabled = false;
+          captureBtn.textContent = originalBtnText;
+          console.groupEnd();
+          return;
+        }
+
+        status.innerHTML =
+          '<span style="color: #00d9ff;">🔄 Face detection in progress...</span>';
+
+        const requestPayload = { name, roll_number, image: imageData };
+        console.log(
+          "📤 Request Payload Size:",
+          (JSON.stringify(requestPayload).length / 1024).toFixed(2),
+          "KB",
+        );
+        console.log("🔗 Endpoint: POST /register");
+        console.groupEnd();
+
+        // ============= DEBUG: Send Request =============
+        fetch("/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(requestPayload),
+        })
+          .then((response) => {
+            console.group("📨 REGISTER - Response Received");
+            console.log("⏰ Timestamp:", new Date().toISOString());
+            console.log(
+              "📊 HTTP Status:",
+              response.status,
+              response.statusText,
+            );
+
+            if (!response.ok) {
+              console.error(
+                "❌ HTTP Error:",
+                response.status,
+                response.statusText,
+              );
+            }
+
+            return response
+              .json()
+              .then((data) => {
+                console.log("📦 Response Body:", data);
+                console.groupEnd();
+                return { data, httpStatus: response.status };
+              })
+              .catch((parseErr) => {
+                console.error("❌ JSON Parse Error:", parseErr);
+                console.groupEnd();
+                throw parseErr;
+              });
+          })
+          .then(({ data, httpStatus }) => {
+            console.group("✅ REGISTER - Processing Response");
+            console.log("⏰ Timestamp:", new Date().toISOString());
+            console.log("Status:", data.status);
+            console.log("Message:", data.message);
+
+            if (data.status === "success") {
+              console.log("✅ Registration successful!");
+              status.innerHTML =
+                '<span style="color: #51cf66;">✓ ' + data.message + "</span>";
+              document.getElementById("registerForm").reset();
+              console.log("📋 Form reset and ready for next registration");
+            } else {
+              console.warn(
+                "⚠️ Registration returned non-success status:",
+                data.status,
+              );
+              status.innerHTML =
+                '<span style="color: #ff6b6b;">✗ ' + data.message + "</span>";
+            }
+            console.groupEnd();
+          })
+          .catch((err) => {
+            console.group("❌ REGISTER - Error Occurred");
+            console.log("⏰ Timestamp:", new Date().toISOString());
+            console.error("Error Type:", err.constructor.name);
+            console.error("Error Message:", err.message);
+
+            status.innerHTML =
+              '<span style="color: #ff6b6b;">❌ Error: ' +
+              err.message +
+              "</span>";
+            console.groupEnd();
+          })
+          .finally(() => {
+            // Re-enable button
+            captureBtn.disabled = false;
+            captureBtn.textContent = originalBtnText;
+          });
+      });
+    </script>
+  </body>
+</html>

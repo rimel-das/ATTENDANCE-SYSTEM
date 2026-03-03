@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Face Recognition Attendance</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  </head>
+  <body>
+    <!-- Navigation Header -->
+    <header class="navbar">
+      <div class="navbar-content">
+        <div class="logo">
+          <span class="logo-icon">📸</span>
+          <span class="logo-text">Attendance System</span>
+        </div>
+        <nav class="nav-menu">
+          <a href="/" class="nav-item active">Dashboard</a>
+          <a href="/register_page" class="nav-item">Register</a>
+          <a href="/attendance_page" class="nav-item">Attendance</a>
+          <a href="/report" class="nav-item">History</a>
+          <a href="/login" class="nav-item" id="loginLink">Login</a>
+          <button class="btn btn-danger" id="logoutBtn" style="display:none; font-size: 0.85rem; padding: 0.4rem 0.8rem;" onclick="logout()">Logout</button>
+        </nav>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- Hero Section -->
+      <section class="hero">
+        <h1>
+          <span class="cyan-text">Face Recognition</span> Attendance System
+        </h1>
+        <p class="subtitle">
+          Real-time face detection and recognition powered by browser AI
+        </p>
+      </section>
+
+      <!-- Dashboard Stats -->
+      <section class="dashboard-stats">
+        <div class="stat-card">
+          <div class="stat-icon">👥</div>
+          <div class="stat-content">
+            <div class="stat-label">Registered Students</div>
+            <div class="stat-value" id="studentCount">0</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon">📈</div>
+          <div class="stat-content">
+            <div class="stat-label">Today's Attendance</div>
+            <div class="stat-value" id="todayCount">0</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon">📊</div>
+          <div class="stat-content">
+            <div class="stat-label">Attendance Rate</div>
+            <div class="stat-value" id="attendanceRate">0%</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Attendance Charts -->
+      <section class="chart-section" id="chartSection">
+        <div class="chart-grid">
+          <div class="chart-card">
+            <h3>📅 Daily Attendance <span style="font-weight:400; font-size:0.85rem; color:var(--text-secondary);">(Last 7 Days)</span></h3>
+            <div class="chart-wrapper">
+              <canvas id="dailyChart"></canvas>
+            </div>
+          </div>
+          <div class="chart-card">
+            <h3>📊 Weekly Trend <span style="font-weight:400; font-size:0.85rem; color:var(--text-secondary);">(Last 4 Weeks)</span></h3>
+            <div class="chart-wrapper">
+              <canvas id="weeklyChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Action Cards -->
+      <section class="action-cards">
+        <a href="/register_page" class="action-card">
+          <div class="card-icon">👤➕</div>
+          <h3>Register Student</h3>
+          <p>Add a new student with face capture</p>
+        </a>
+        <a href="/attendance_page" class="action-card">
+          <div class="card-icon">📷</div>
+          <h3>Mark Attendance</h3>
+          <p>Use face recognition to mark attendance</p>
+        </a>
+        <a href="/report" class="action-card">
+          <div class="card-icon">📋</div>
+          <h3>View History</h3>
+          <p>Browse attendance records</p>
+        </a>
+      </section>
+
+      <!-- Student Management Section -->
+      <section class="student-list-section" id="studentSection" style="display:none;">
+        <h2>📋 Registered Students</h2>
+        <div id="studentList">
+          <p style="color: var(--text-secondary); text-align: center;">Loading...</p>
+        </div>
+      </section>
+    </main>
+
+    <!-- Re-capture Face Modal -->
+    <div class="modal-overlay" id="recaptureModal" style="display:none;">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h3>📷 Re-capture Face</h3>
+          <button class="modal-close" onclick="closeRecaptureModal()">✕</button>
+        </div>
+        <p class="modal-student-name" id="modalStudentName"></p>
+        <div class="modal-camera">
+          <video id="modalVideo" autoplay playsinline></video>
+          <canvas id="modalCanvas" width="640" height="480" style="display:none;"></canvas>
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-primary" id="modalCaptureBtn" onclick="captureAndUpdateFace()">📷 Capture & Update</button>
+          <button class="btn btn-secondary" onclick="closeRecaptureModal()">Cancel</button>
+        </div>
+        <div class="status-message" id="modalStatus" style="margin-top:1rem;"></div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer">
+      <p>
+        &copy; 2026 Face Recognition Attendance System. All rights reserved.
+      </p>
+    </footer>
+
+    <script>
+      // Escape HTML to prevent XSS
+      function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+      }
+
+      // ============= AUTH =============
+      async function checkAuth() {
+        try {
+          const res = await fetch("/students");
+          if (res.ok) {
+            document.getElementById("logoutBtn").style.display = "inline-block";
+            document.getElementById("loginLink").style.display = "none";
+            document.getElementById("studentSection").style.display = "block";
+            loadStudents();
+          }
+        } catch (e) {}
+      }
+
+      async function logout() {
+        await fetch("/logout", { method: "POST" });
+        window.location.reload();
+      }
+
+      // ============= STATS =============
+      async function loadStats() {
+        try {
+          const response = await fetch("/stats");
+          if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+          const data = await response.json();
+          document.getElementById("studentCount").innerText = data.total_students;
+          document.getElementById("todayCount").innerText = data.today_attendance;
+          document.getElementById("attendanceRate").innerText = data.attendance_rate + "%";
+        } catch (error) {
+          console.error("Error loading stats:", error);
+        }
+      }
+
+      // ============= STUDENTS =============
+      async function loadStudents() {
+        try {
+          const res = await fetch("/students");
+          if (!res.ok) return;
+          const data = await res.json();
+          const container = document.getElementById("studentList");
+
+          if (data.students.length === 0) {
+            container.innerHTML = '<p style="color: var(--text-secondary); text-align: center;">No students registered yet.</p>';
+            return;
+          }
+
+          container.innerHTML = data.students.map(s => `
+            <div class="student-item" id="student-${s.id}">
+              <div class="student-info">
+                <div class="student-name">${escapeHtml(s.name)}</div>
+                <div class="student-roll">Roll: ${escapeHtml(s.roll_number)} · Registered: ${escapeHtml(s.created_at)}</div>
+              </div>
+              <div class="student-actions">
+                <button class="btn-recapture" data-recapture-id="${s.id}" data-recapture-name="${escapeHtml(s.name)}">📷 Re-capture</button>
+                <button class="btn-danger" data-student-id="${s.id}" data-student-name="${escapeHtml(s.name)}">🗑 Delete</button>
+              </div>
+            </div>
+          `).join('');
+
+          // Attach handlers
+          container.querySelectorAll('.btn-danger[data-student-id]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              deleteStudent(parseInt(btn.dataset.studentId), btn.dataset.studentName);
+            });
+          });
+          container.querySelectorAll('.btn-recapture[data-recapture-id]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              openRecaptureModal(parseInt(btn.dataset.recaptureId), btn.dataset.recaptureName);
+            });
+          });
+        } catch (e) {
+          console.error("Error loading students:", e);
+        }
+      }
+
+      async function deleteStudent(id, name) {
+        if (!confirm(`Are you sure you want to delete ${name}? This will also remove their attendance records.`)) return;
+        try {
+          const res = await fetch(`/delete_student/${id}`, { method: "DELETE" });
+          const data = await res.json();
+          if (data.status === "success") {
+            document.getElementById(`student-${id}`).remove();
+            loadStats();
+          } else {
+            alert("Error: " + data.message);
+          }
+        } catch (e) {
+          alert("Error deleting student: " + e.message);
+        }
+      }
+
+      // ============= RE-CAPTURE MODAL =============
+      let recaptureStudentId = null;
+      let modalStream = null;
+
+      function openRecaptureModal(id, name) {
+        recaptureStudentId = id;
+        document.getElementById("modalStudentName").textContent = `Updating face for: ${name}`;
+        document.getElementById("modalStatus").innerHTML = "";
+        document.getElementById("recaptureModal").style.display = "flex";
+
+        const video = document.getElementById("modalVideo");
+        navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 640 }, height: { ideal: 480 } }
+        }).then(stream => {
+          modalStream = stream;
+          video.srcObject = stream;
+          document.getElementById("modalStatus").innerHTML =
+            '<span style="color: #51cf66;">✓ Camera ready</span>';
+        }).catch(err => {
+          document.getElementById("modalStatus").innerHTML =
+            '<span style="color: #ff6b6b;">❌ Camera error: ' + err.message + '</span>';
+        });
+      }
+
+      function closeRecaptureModal() {
+        document.getElementById("recaptureModal").style.display = "none";
+        if (modalStream) {
+          modalStream.getTracks().forEach(t => t.stop());
+          modalStream = null;
+        }
+        recaptureStudentId = null;
+      }
+
+      async function captureAndUpdateFace() {
+        if (!recaptureStudentId) return;
+
+        const btn = document.getElementById("modalCaptureBtn");
+        const status = document.getElementById("modalStatus");
+        btn.disabled = true;
+        btn.textContent = "⏳ Processing...";
+        status.innerHTML = '<span style="color: #00d9ff;">🔄 Detecting face...</span>';
+
+        const video = document.getElementById("modalVideo");
+        const canvas = document.getElementById("modalCanvas");
+        const ctx = canvas.getContext("2d");
+        ctx.setTransform(-1, 0, 0, 1, 640, 0);
+        ctx.drawImage(video, 0, 0, 640, 480);
+        const imageData = canvas.toDataURL("image/jpeg");
+
+        try {
+          const res = await fetch(`/update_face/${recaptureStudentId}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ image: imageData })
+          });
+          const data = await res.json();
+
+          if (data.status === "success") {
+            status.innerHTML = '<span style="color: #51cf66;">✓ ' + data.message + '</span>';
+            setTimeout(() => closeRecaptureModal(), 1500);
+          } else {
+            status.innerHTML = '<span style="color: #ff6b6b;">✗ ' + data.message + '</span>';
+          }
+        } catch (err) {
+          status.innerHTML = '<span style="color: #ff6b6b;">❌ Error: ' + err.message + '</span>';
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "📷 Capture & Update";
+        }
+      }
+
+      // ============= CHARTS =============
+      let dailyChartInstance = null;
+      let weeklyChartInstance = null;
+
+      async function loadCharts() {
+        try {
+          const res = await fetch("/stats/chart");
+          if (!res.ok) return;
+          const data = await res.json();
+
+          const chartColors = {
+            cyan: 'rgba(0, 217, 255, 1)',
+            cyanFill: 'rgba(0, 217, 255, 0.25)',
+            green: 'rgba(81, 207, 102, 1)',
+            greenFill: 'rgba(81, 207, 102, 0.25)',
+            gridColor: 'rgba(0, 217, 255, 0.08)',
+            tickColor: '#b8b8b8'
+          };
+
+          const commonOptions = {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false }
+            },
+            scales: {
+              x: {
+                ticks: { color: chartColors.tickColor, font: { size: 11 } },
+                grid: { color: chartColors.gridColor }
+              },
+              y: {
+                beginAtZero: true,
+                ticks: {
+                  color: chartColors.tickColor,
+                  font: { size: 11 },
+                  stepSize: 1,
+                  precision: 0
+                },
+                grid: { color: chartColors.gridColor }
+              }
+            }
+          };
+
+          // Daily bar chart
+          if (dailyChartInstance) dailyChartInstance.destroy();
+          dailyChartInstance = new Chart(document.getElementById("dailyChart"), {
+            type: 'bar',
+            data: {
+              labels: data.daily.map(d => d.date),
+              datasets: [{
+                label: 'Attendance',
+                data: data.daily.map(d => d.count),
+                backgroundColor: chartColors.cyanFill,
+                borderColor: chartColors.cyan,
+                borderWidth: 2,
+                borderRadius: 6,
+                borderSkipped: false
+              }]
+            },
+            options: commonOptions
+          });
+
+          // Weekly line chart
+          if (weeklyChartInstance) weeklyChartInstance.destroy();
+          weeklyChartInstance = new Chart(document.getElementById("weeklyChart"), {
+            type: 'line',
+            data: {
+              labels: data.weekly.map(w => w.week),
+              datasets: [{
+                label: 'Weekly Total',
+                data: data.weekly.map(w => w.count),
+                borderColor: chartColors.green,
+                backgroundColor: chartColors.greenFill,
+                fill: true,
+                tension: 0.4,
+                pointRadius: 5,
+                pointBackgroundColor: chartColors.green,
+                pointBorderColor: '#1a1f28',
+                pointBorderWidth: 2
+              }]
+            },
+            options: commonOptions
+          });
+        } catch (e) {
+          console.error("Error loading charts:", e);
+        }
+      }
+
+      // ============= INIT =============
+      window.addEventListener("DOMContentLoaded", () => {
+        loadStats();
+        loadCharts();
+        checkAuth();
+      });
+      setInterval(loadStats, 30000);
+    </script>
+  </body>
+</html>
